@@ -1,4 +1,0 @@
-streamlit
-pandas
-numpy
-# Add any additional dependencies here as needed for your application
