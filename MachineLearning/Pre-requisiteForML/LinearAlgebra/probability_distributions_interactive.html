@@ -1,0 +1,106 @@
+
+<h2 class="sr-only">Interactive chart showing four key probability distributions used in machine learning</h2>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+  <button onclick="showDist('normal')" id="btn-normal" style="font-size:13px;padding:6px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-info);color:var(--color-text-info);cursor:pointer;font-weight:500;">Normal</button>
+  <button onclick="showDist('bernoulli')" id="btn-bernoulli" style="font-size:13px;padding:6px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-secondary);cursor:pointer;">Bernoulli</button>
+  <button onclick="showDist('uniform')" id="btn-uniform" style="font-size:13px;padding:6px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-secondary);cursor:pointer;">Uniform</button>
+  <button onclick="showDist('poisson')" id="btn-poisson" style="font-size:13px;padding:6px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-secondary);cursor:pointer;">Poisson</button>
+</div>
+<div id="dist-desc" style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;min-height:36px;"></div>
+<div style="position:relative;width:100%;height:220px;">
+  <canvas id="distChart" role="img" aria-label="Probability distribution chart"></canvas>
+</div>
+<div id="dist-use" style="font-size:12px;color:var(--color-text-tertiary);margin-top:10px;"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const dists = {
+  normal: {
+    desc: "Normal (Gaussian) — symmetric bell curve defined by mean μ and standard deviation σ. Most common distribution in nature and ML.",
+    use: "ML uses: weight initialization, noise modeling, Gaussian Naive Bayes, confidence intervals, Central Limit Theorem",
+    labels: [], data: [], type: 'line',
+    gen() {
+      const pts = 80; const xs = [];
+      for(let i=0;i<pts;i++) xs.push(-4 + i*8/(pts-1));
+      this.labels = xs.map(x=>x.toFixed(1));
+      this.data = xs.map(x => (1/Math.sqrt(2*Math.PI))*Math.exp(-0.5*x*x));
+    }
+  },
+  bernoulli: {
+    desc: "Bernoulli — binary outcome: success (1) with probability p, failure (0) with probability 1-p.",
+    use: "ML uses: binary classification output, coin-flip events, logistic regression predictions",
+    labels: ['Failure (0)', 'Success (1)'], data: [0.35, 0.65], type: 'bar',
+    gen() {}
+  },
+  uniform: {
+    desc: "Uniform — every value in [a, b] is equally likely. Completely flat probability.",
+    use: "ML uses: random weight initialization, random search hyperparameter tuning, dropout masks",
+    labels: [], data: [], type: 'line',
+    gen() {
+      const pts = 50;
+      this.labels = [];
+      this.data = [];
+      for(let i=0;i<pts;i++){
+        const x = i/(pts-1);
+        this.labels.push(x.toFixed(2));
+        this.data.push(i===0||i===pts-1 ? null : 1.0);
+      }
+    }
+  },
+  poisson: {
+    desc: "Poisson — number of events in a fixed interval when events occur at a known average rate λ.",
+    use: "ML uses: count data modeling, NLP word frequency, anomaly detection in event streams",
+    labels: [], data: [], type: 'bar',
+    gen() {
+      const lambda = 4;
+      this.labels = []; this.data = [];
+      for(let k=0;k<=14;k++){
+        this.labels.push(String(k));
+        let p = Math.exp(-lambda); for(let i=1;i<=k;i++) p*=lambda/i;
+        this.data.push(Math.round(p*10000)/10000);
+      }
+    }
+  }
+};
+Object.values(dists).forEach(d => d.gen());
+
+let chart = null;
+function showDist(name) {
+  document.querySelectorAll('button[id^="btn-"]').forEach(b => {
+    b.style.background = 'var(--color-background-secondary)';
+    b.style.color = 'var(--color-text-secondary)';
+  });
+  const btn = document.getElementById('btn-'+name);
+  btn.style.background = 'var(--color-background-info)';
+  btn.style.color = 'var(--color-text-info)';
+  const d = dists[name];
+  document.getElementById('dist-desc').textContent = d.desc;
+  document.getElementById('dist-use').textContent = d.use;
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById('distChart'), {
+    type: d.type,
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: name,
+        data: d.data,
+        borderColor: '#378ADD',
+        backgroundColor: d.type==='line' ? 'rgba(55,138,221,0.12)' : 'rgba(55,138,221,0.6)',
+        borderWidth: d.type==='line' ? 2 : 0,
+        fill: d.type==='line',
+        tension: 0.4,
+        pointRadius: 0,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { font: { size: 11 }, maxTicksLimit: 10, color: '#888780' }, grid: { display: false } },
+        y: { ticks: { font: { size: 11 }, color: '#888780' }, grid: { color: 'rgba(136,135,128,0.1)' } }
+      }
+    }
+  });
+}
+showDist('normal');
+</script>
