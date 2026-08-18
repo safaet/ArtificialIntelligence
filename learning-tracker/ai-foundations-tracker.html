@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>AI ফাউন্ডেশন ট্র্যাকার</title>
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #14261c;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px;
+  }
+  .frame {
+    width: 100%;
+    max-width: 780px;
+    background: linear-gradient(180deg, #6b4423, #5c3a21);
+    padding: 14px;
+    border-radius: 6px;
+  }
+  .board {
+    background: #1b3a2b;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,0.03) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(255,255,255,0.025) 0%, transparent 45%),
+      radial-gradient(circle at 50% 90%, rgba(255,255,255,0.02) 0%, transparent 50%);
+    border-radius: 3px;
+    padding: 28px 22px;
+    position: relative;
+  }
+  .ledge {
+    height: 10px;
+    background: linear-gradient(180deg, #8b5e34, #6b4423);
+    border-radius: 0 0 4px 4px;
+    margin: 0 -22px -28px;
+    box-shadow: inset 0 2px 3px rgba(0,0,0,0.3);
+  }
+  h1 {
+    font-family: 'Kalam', cursive;
+    color: #f2efe9;
+    font-size: 26px;
+    margin: 0 0 4px;
+    font-weight: 700;
+  }
+  .sub {
+    color: #a7c4b0;
+    font-size: 12px;
+    margin: 0 0 18px;
+    opacity: 0.85;
+  }
+  .curve-wrap {
+    margin: 0 0 20px;
+    border-bottom: 1px dashed rgba(242,239,233,0.25);
+    padding-bottom: 16px;
+  }
+  .curve-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .curve-label span:first-child {
+    color: #e8d97a;
+    font-family: 'Kalam', cursive;
+    font-size: 16px;
+  }
+  .curve-label span:last-child {
+    color: #f2efe9;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .curve-count {
+    color: #a7c4b0;
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .filter-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .filter-btn {
+    background: transparent;
+    border: 1px solid rgba(242,239,233,0.25);
+    color: #a7c4b0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .filter-btn.active {
+    border-color: #e8d97a;
+    color: #e8d97a;
+  }
+  .section {
+    margin-bottom: 14px;
+  }
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    padding: 6px 0;
+  }
+  .sec-title {
+    font-family: 'Kalam', cursive;
+    color: #f2efe9;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sec-count {
+    color: #e8927c;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .bar-track {
+    height: 4px;
+    background: rgba(242,239,233,0.15);
+    border-radius: 2px;
+    margin: 4px 0 8px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: #e8d97a;
+    border-radius: 2px;
+    transition: width 0.35s ease;
+  }
+  .topic-group {
+    margin: 10px 0 10px 6px;
+    padding-left: 10px;
+    border-left: 1px dashed rgba(242,239,233,0.15);
+  }
+  .topic-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .topic-title {
+    color: #cfd9d0;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .topic-count {
+    color: #7d9686;
+    font-size: 10.5px;
+  }
+  .items {
+    display: grid;
+    gap: 1px;
+  }
+  .section.collapsed .topics { display: none; }
+  .section.collapsed .toggle-arrow { transform: rotate(-90deg); }
+  .toggle-arrow {
+    color: #a7c4b0;
+    font-size: 12px;
+    transition: transform 0.2s ease;
+    display: inline-block;
+  }
+  .item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 4px 4px;
+    border-radius: 3px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .item:hover { background: rgba(242,239,233,0.05); }
+  .box {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    margin-top: 1px;
+    border: 1.5px solid #cfd9d0;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #e8d97a;
+    flex-shrink: 0;
+  }
+  .item.done .box {
+    border-color: #e8927c;
+    background: rgba(232,146,124,0.12);
+  }
+  .item-label {
+    font-size: 12.5px;
+    color: #dfe6e0;
+    line-height: 1.45;
+  }
+  .item.done .item-label {
+    color: #e8927c;
+    text-decoration: line-through;
+    text-decoration-color: rgba(232,146,124,0.5);
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed rgba(242,239,233,0.25);
+  }
+  .status {
+    color: #a7c4b0;
+    font-size: 11px;
+  }
+  button.reset {
+    background: transparent;
+    border: 1px solid rgba(242,239,233,0.3);
+    color: #dfe6e0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  button.reset:hover { border-color: #e8927c; color: #e8927c; }
+
+  .sync-panel {
+    margin-bottom: 18px;
+    padding: 12px;
+    background: rgba(0,0,0,0.15);
+    border-radius: 5px;
+    border: 1px dashed rgba(242,239,233,0.2);
+  }
+  .sync-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+  }
+  .sync-title {
+    font-family: 'Kalam', cursive;
+    color: #e8d97a;
+    font-size: 14px;
+  }
+  .sync-status {
+    font-size: 10.5px;
+    color: #a7c4b0;
+  }
+  .sync-body { margin-top: 10px; display: none; }
+  .sync-panel.open .sync-body { display: block; }
+  .sync-panel .toggle-arrow { transform: rotate(-90deg); }
+  .sync-panel.open .toggle-arrow { transform: rotate(0deg); }
+  .sync-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .sync-row input {
+    flex: 1;
+    background: rgba(242,239,233,0.06);
+    border: 1px solid rgba(242,239,233,0.2);
+    border-radius: 4px;
+    color: #f2efe9;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 6px 8px;
+    min-width: 0;
+  }
+  .sync-row input::placeholder { color: #6f8577; }
+  .sync-btn {
+    background: transparent;
+    border: 1px solid rgba(232,217,122,0.4);
+    color: #e8d97a;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sync-btn:hover { border-color: #e8d97a; }
+  .sync-note {
+    font-size: 10.5px;
+    color: #7d9686;
+    line-height: 1.5;
+    margin: 6px 0 0;
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="board">
+    <h1>AI ফাউন্ডেশন ট্র্যাকার</h1>
+    <p class="sub">সাব-টপিক লেভেলে চেক করুন — প্রগ্রেস অটো-সেভ হয়</p>
+
+    <div class="curve-wrap">
+      <div class="curve-label">
+        <span>আপনার লার্নিং কার্ভ</span>
+        <span id="overall-pct">0%</span>
+      </div>
+      <svg viewBox="0 0 700 90" style="width:100%; height:70px; display:block;">
+        <line x1="0" y1="85" x2="700" y2="85" stroke="rgba(242,239,233,0.2)" stroke-width="1"/>
+        <polyline id="curve-line" points="" fill="none" stroke="#e8d97a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3"/>
+        <g id="curve-dots"></g>
+      </svg>
+      <div class="curve-count" id="overall-count"></div>
+    </div>
+
+    <div class="sync-panel" id="sync-panel">
+      <div class="sync-head" id="sync-head">
+        <span class="sync-title"><span class="toggle-arrow">▾</span> ডিভাইস সিঙ্ক</span>
+        <span class="sync-status" id="sync-status">সংযুক্ত নয়</span>
+      </div>
+      <div class="sync-body">
+        <div class="sync-row">
+          <input type="text" id="api-url" placeholder="API URL, e.g. https://your-api.onrender.com">
+        </div>
+        <div class="sync-row">
+          <input type="text" id="sync-code" placeholder="Sync code">
+          <button class="sync-btn" id="gen-code-btn">জেনারেট</button>
+        </div>
+        <div class="sync-row">
+          <button class="sync-btn" id="connect-btn" style="flex:1;">সংযোগ করুন ও সিঙ্ক করুন</button>
+        </div>
+        <p class="sync-note">এই code-টা password-এর মতো — অন্য ডিভাইসে এই একই URL আর code বসালে একই প্রগ্রেস দেখতে পাবেন। কারো সাথে শেয়ার করবেন না।</p>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <button class="filter-btn active" data-mode="all">সব খোলা</button>
+      <button class="filter-btn" data-mode="collapse">সব বন্ধ</button>
+    </div>
+
+    <div id="sections"></div>
+
+    <div class="footer">
+      <span class="status" id="status-text">লোড হচ্ছে...</span>
+      <button class="reset" id="reset-btn">রিসেট</button>
+    </div>
+    <div class="ledge"></div>
+  </div>
+</div>
+
+<script>
+const DATA = [
+  { id: 'math', title: '১. গাণিতিক ভিত্তি', topics: [
+    { id: 'linalg', title: 'Linear Algebra', subs: [
+      'Scalars, vectors, matrices, tensors',
+      'Matrix addition, multiplication, transpose, inverse',
+      'Dot product, cross product, norms (L1, L2, Frobenius)',
+      'Vector spaces, span, basis, linear independence',
+      'Rank, null space, column space',
+      'Eigenvalues ও eigenvectors, eigendecomposition',
+      'Singular Value Decomposition (SVD)',
+      'Orthogonality, orthonormal vectors, projections',
+      'Positive definite matrices',
+      'Matrix calculus'
+    ]},
+    { id: 'calculus', title: 'Calculus', subs: [
+      'Limits, continuity',
+      'Derivatives, partial derivatives',
+      'Chain rule (multivariable)',
+      'Gradient, directional derivative',
+      'Jacobian matrix, Hessian matrix',
+      'Taylor series expansion',
+      'Convex vs non-convex functions',
+      'Lagrange multipliers'
+    ]},
+    { id: 'probstat', title: 'Probability & Statistics', subs: [
+      'Random variables (discrete, continuous)',
+      'Distributions: Bernoulli, Binomial, Gaussian, Poisson, Categorical, Multinomial',
+      'Joint, marginal, conditional probability',
+      "Bayes' theorem",
+      'Expectation, variance, covariance, correlation',
+      'Independence, conditional independence',
+      'Maximum Likelihood Estimation (MLE)',
+      'Maximum A Posteriori (MAP)',
+      'Central Limit Theorem',
+      'Hypothesis testing, p-values, confidence intervals',
+      'Markov chains (বেসিক)'
+    ]},
+    { id: 'opt', title: 'Optimization', subs: [
+      'Gradient Descent (batch, mini-batch, stochastic)',
+      'Momentum, Nesterov Accelerated Gradient',
+      'Adagrad, RMSprop, Adam, AdamW',
+      'Learning rate scheduling (step decay, cosine, warmup)',
+      'Convexity, local vs global minima, saddle points',
+      'Regularization (L1/Lasso, L2/Ridge)',
+      'Constrained optimization বেসিক'
+    ]},
+    { id: 'infotheory', title: 'Information Theory', subs: [
+      'Entropy, joint entropy, conditional entropy',
+      'Cross-entropy',
+      'KL Divergence, JS Divergence',
+      'Mutual information',
+      'Perplexity'
+    ]},
+    { id: 'discrete', title: 'Discrete Math', subs: [
+      'Set theory বেসিক',
+      'Combinatorics (permutations, combinations)',
+      'Graph theory: nodes, edges, trees, DAGs',
+      'Big-O notation, algorithmic complexity'
+    ]}
+  ]},
+  { id: 'cs', title: '২. প্রোগ্রামিং ও CS ফাউন্ডেশন', topics: [
+    { id: 'python', title: 'Python', subs: [
+      'Core syntax, data structures (list, dict, set, tuple)',
+      'NumPy: arrays, broadcasting, vectorized operations',
+      'Pandas: DataFrames, data manipulation',
+      'Generators, decorators, context managers',
+      'Multiprocessing/multithreading বেসিক'
+    ]},
+    { id: 'dsa', title: 'Data Structures & Algorithms', subs: [
+      'Arrays, linked lists, stacks, queues',
+      'Trees (binary trees, BST), graphs',
+      'Hash tables',
+      'Sorting (merge sort, quick sort), binary search',
+      'Dynamic programming বেসিক',
+      'Recursion'
+    ]},
+    { id: 'oop', title: 'OOP', subs: [
+      'Classes, inheritance, polymorphism, encapsulation',
+      'Design patterns (বেসিক পরিচিতি)'
+    ]},
+    { id: 'systems', title: 'Systems', subs: [
+      'CPU vs GPU architecture',
+      'Memory hierarchy (RAM, cache, VRAM)',
+      'Parallel computing (SIMD, threads, processes)',
+      'বেসিক Linux/shell কমান্ড'
+    ]}
+  ]},
+  { id: 'classic-ml', title: '৩. ক্লাসিক্যাল মেশিন লার্নিং', topics: [
+    { id: 'supervised', title: 'Supervised Learning', subs: [
+      'Linear Regression (closed-form, gradient descent)',
+      'Logistic Regression, decision boundary',
+      'Decision Trees (Gini, entropy, information gain)',
+      'Support Vector Machines (kernels, margin)',
+      'k-Nearest Neighbors',
+      'Naive Bayes'
+    ]},
+    { id: 'unsupervised', title: 'Unsupervised Learning', subs: [
+      'k-Means clustering',
+      'Hierarchical clustering',
+      'PCA (dimensionality reduction)',
+      't-SNE, UMAP',
+      'Gaussian Mixture Models'
+    ]},
+    { id: 'modeleval', title: 'Model Evaluation & Theory', subs: [
+      'Bias-variance tradeoff',
+      'Overfitting, underfitting',
+      'Train/validation/test split, cross-validation',
+      'Confusion matrix, precision, recall, F1-score',
+      'ROC curve, AUC',
+      'Regularization (L1, L2, elastic net)'
+    ]},
+    { id: 'ensemble', title: 'Ensemble Methods', subs: [
+      'Bagging, Random Forest',
+      'Boosting (AdaBoost, Gradient Boosting)',
+      'XGBoost, LightGBM'
+    ]}
+  ]},
+  { id: 'dl', title: '৪. ডিপ লার্নিং', topics: [
+    { id: 'nnbasics', title: 'Neural Network Basics', subs: [
+      'Perceptron, multi-layer perceptron',
+      'Activation functions: Sigmoid, Tanh, ReLU, Leaky ReLU, GELU, SiLU/Swish',
+      'Forward propagation'
+    ]},
+    { id: 'backprop', title: 'Backpropagation', subs: [
+      'Computational graphs',
+      'Chain rule application',
+      'Vanishing/exploding gradients',
+      'Gradient clipping'
+    ]},
+    { id: 'cnn', title: 'CNN', subs: [
+      'Convolution operation, filters/kernels',
+      'Pooling (max, average)',
+      'Padding, stride',
+      'Classic architectures: LeNet, AlexNet, ResNet (concept)'
+    ]},
+    { id: 'rnn', title: 'RNN / LSTM / GRU', subs: [
+      'Sequential data processing',
+      'Vanishing gradient problem in RNNs',
+      'LSTM gates (forget, input, output)',
+      'GRU (simplified LSTM)',
+      'Transformer কী সমস্যা সমাধান করেছে তা বোঝা'
+    ]},
+    { id: 'regtrain', title: 'Regularization & Training Techniques', subs: [
+      'Dropout',
+      'Batch Normalization, Layer Normalization',
+      'Weight initialization (Xavier, He)',
+      'Early stopping',
+      'Data augmentation'
+    ]},
+    { id: 'pytorch', title: 'PyTorch', subs: [
+      'Tensors, autograd',
+      '`nn.Module`, training loop',
+      'Custom datasets, dataloaders'
+    ]}
+  ]},
+  { id: 'nlp', title: '৫. NLP ও Transformer ফাউন্ডেশন', topics: [
+    { id: 'tokenization', title: 'Tokenization', subs: [
+      'Word-level vs subword-level tokenization',
+      'Byte Pair Encoding (BPE)',
+      'WordPiece, SentencePiece',
+      'Vocabulary size tradeoffs'
+    ]},
+    { id: 'embeddings', title: 'Embeddings', subs: [
+      'One-hot encoding সীমাবদ্ধতা',
+      'Word2Vec (CBOW, Skip-gram)',
+      'GloVe',
+      'Contextual embeddings (ELMo concept)'
+    ]},
+    { id: 'attention', title: 'Attention Mechanism', subs: [
+      'Why attention (RNN bottleneck সমস্যা)',
+      'Query, Key, Value vectors',
+      'Scaled dot-product attention',
+      'Self-attention vs cross-attention',
+      'Multi-head attention'
+    ]},
+    { id: 'transformer', title: 'Transformer Architecture', subs: [
+      'Encoder block, decoder block',
+      'Feed-forward layers',
+      'Residual connections',
+      'Layer norm placement (pre-norm vs post-norm)',
+      '"Attention is All You Need" পেপার লাইন বাই লাইন'
+    ]},
+    { id: 'posenc', title: 'Positional Encoding', subs: [
+      'Sinusoidal positional encoding',
+      'Learned positional embeddings',
+      'RoPE (Rotary Positional Embedding)',
+      'ALiBi'
+    ]},
+    { id: 'archs', title: 'Model Architectures', subs: [
+      'Encoder-only (BERT) — masked LM, classification',
+      'Decoder-only (GPT) — causal LM, generation',
+      'Encoder-Decoder (T5) — seq2seq'
+    ]}
+  ]},
+  { id: 'llm', title: '৬. LLM-স্পেসিফিক টপিক', topics: [
+    { id: 'pretraining', title: 'Pretraining', subs: [
+      'Causal language modeling objective',
+      'Masked language modeling objective',
+      'Data curation, deduplication, filtering',
+      'Tokenizer training on corpus'
+    ]},
+    { id: 'scaling', title: 'Scaling Laws', subs: [
+      'Kaplan et al. scaling laws',
+      'Chinchilla scaling laws (compute-optimal)',
+      'Parameter count vs data size tradeoffs'
+    ]},
+    { id: 'finetuning', title: 'Fine-tuning', subs: [
+      'Full fine-tuning',
+      'LoRA (Low-Rank Adaptation)',
+      'QLoRA (quantized LoRA)',
+      'PEFT — Adapters, Prefix tuning'
+    ]},
+    { id: 'alignment', title: 'Alignment', subs: [
+      'Instruction tuning (SFT)',
+      'RLHF (reward model + PPO)',
+      'DPO (Direct Preference Optimization)',
+      'Constitutional AI concept'
+    ]},
+    { id: 'quant', title: 'Quantization', subs: [
+      'INT8, INT4 quantization',
+      'GPTQ, AWQ',
+      'Post-training vs quantization-aware training'
+    ]},
+    { id: 'inference', title: 'Inference Optimization', subs: [
+      'KV-cache',
+      'Speculative decoding',
+      'Continuous batching',
+      'Flash Attention'
+    ]},
+    { id: 'rag', title: 'RAG', subs: [
+      'Chunking strategies',
+      'Embedding models for retrieval',
+      'Vector similarity search (cosine, dot product)',
+      'Retrieval + generation pipeline',
+      'Re-ranking',
+      'Hybrid search (dense + sparse/BM25)'
+    ]},
+    { id: 'evaluation', title: 'Evaluation', subs: [
+      'Perplexity',
+      'BLEU, ROUGE',
+      'Benchmark suites: MMLU, HellaSwag, TruthfulQA',
+      'Human evaluation methodologies',
+      'LLM-as-judge'
+    ]},
+    { id: 'safety', title: 'Safety', subs: [
+      'Hallucination causes ও mitigation',
+      'Prompt injection',
+      'Bias in models'
+    ]}
+  ]},
+  { id: 'infra', title: '৭. ইনফ্রাস্ট্রাকচার ও ইঞ্জিনিয়ারিং', topics: [
+    { id: 'disttrain', title: 'Distributed Training', subs: [
+      'Data parallelism',
+      'Model parallelism, tensor parallelism',
+      'Pipeline parallelism',
+      'ZeRO (DeepSpeed) stages'
+    ]},
+    { id: 'precision', title: 'Precision & Efficiency', subs: [
+      'FP32, FP16, BF16 mixed precision',
+      'Gradient accumulation',
+      'Gradient checkpointing'
+    ]},
+    { id: 'hardware', title: 'Hardware', subs: [
+      'GPU architecture (CUDA cores, tensor cores, VRAM)',
+      'Multi-GPU communication (NCCL concept)'
+    ]},
+    { id: 'vectordb', title: 'Vector Databases', subs: [
+      'FAISS, Pinecone, Weaviate, Milvus',
+      'Indexing methods (HNSW, IVF)'
+    ]},
+    { id: 'mlops', title: 'MLOps', subs: [
+      'Experiment tracking (W&B, MLflow)',
+      'Model versioning',
+      'Model serving (vLLM, TGI concept)'
+    ]}
+  ]},
+  { id: 'research', title: '৮. গবেষণা স্কিল', topics: [
+    { id: 'research-skills', title: 'Research Practice', subs: [
+      'পেপার পড়ার কৌশল (abstract → figures → method → results)',
+      'arXiv, Papers With Code ব্যবহার',
+      'Reproducibility — কোড থেকে রেজাল্ট রিপ্রোডিউস করা',
+      'Ablation study ডিজাইন করা',
+      'Baseline তুলনা',
+      'Research writing — clarity, structure',
+      'Community involvement (NeurIPS, ICML, ACL)'
+    ]}
+  ]}
+];
+
+const STORAGE_KEY = 'ai-foundations-progress-v2';
+const SYNC_CONFIG_KEY = 'ai-foundations-sync-config-v1';
+const useClaudeStorage = typeof window.storage !== 'undefined';
+let state = {};
+let syncConfig = null;
+
+function allItemIds() {
+  const ids = [];
+  DATA.forEach(sec => sec.topics.forEach(t => t.subs.forEach((_, i) => ids.push(sec.id + ':' + t.id + ':' + i))));
+  return ids;
+}
+
+function topicIds(sec, topic) {
+  return topic.subs.map((_, i) => sec.id + ':' + topic.id + ':' + i);
+}
+
+function topicProgress(sec, topic) {
+  const ids = topicIds(sec, topic);
+  const done = ids.filter(id => state[id]).length;
+  return { done, total: ids.length };
+}
+
+function sectionProgress(sec) {
+  let done = 0, total = 0;
+  sec.topics.forEach(t => {
+    const p = topicProgress(sec, t);
+    done += p.done;
+    total += p.total;
+  });
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+function overallPct() {
+  const ids = allItemIds();
+  const done = ids.filter(id => state[id]).length;
+  return { done, total: ids.length, pct: ids.length ? Math.round((done / ids.length) * 100) : 0 };
+}
+
+function render() {
+  const container = document.getElementById('sections');
+  container.innerHTML = '';
+  DATA.forEach(sec => {
+    const prog = sectionProgress(sec);
+    const secEl = document.createElement('div');
+    secEl.className = 'section';
+    secEl.dataset.id = sec.id;
+    const topicsHtml = sec.topics.map(topic => {
+      const tp = topicProgress(sec, topic);
+      const subsHtml = topic.subs.map((label, i) => {
+        const id = sec.id + ':' + topic.id + ':' + i;
+        const done = !!state[id];
+        return `<div class="item ${done ? 'done' : ''}" data-id="${id}">
+          <span class="box">${done ? '✓' : ''}</span>
+          <span class="item-label">${label}</span>
+        </div>`;
+      }).join('');
+      return `<div class="topic-group">
+        <div class="topic-head">
+          <span class="topic-title">${topic.title}</span>
+          <span class="topic-count">${tp.done}/${tp.total}</span>
+        </div>
+        <div class="items">${subsHtml}</div>
+      </div>`;
+    }).join('');
+
+    secEl.innerHTML = `
+      <div class="sec-head" data-toggle="${sec.id}">
+        <span class="sec-title"><span class="toggle-arrow">▾</span>${sec.title}</span>
+        <span class="sec-count">${prog.done}/${prog.total}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${prog.pct}%"></div></div>
+      <div class="topics">${topicsHtml}</div>
+    `;
+    container.appendChild(secEl);
+  });
+
+  container.querySelectorAll('.item').forEach(el => {
+    el.addEventListener('click', () => toggleItem(el.dataset.id));
+  });
+  container.querySelectorAll('.sec-head').forEach(el => {
+    el.addEventListener('click', () => {
+      el.parentElement.classList.toggle('collapsed');
+    });
+  });
+
+  updateCurve();
+}
+
+function updateCurve() {
+  const overall = overallPct();
+  document.getElementById('overall-pct').textContent = overall.pct + '%';
+  document.getElementById('overall-count').textContent = overall.done + ' / ' + overall.total + ' সাব-টপিক সম্পন্ন';
+
+  const points = DATA.map((sec, i) => {
+    const p = sectionProgress(sec).pct;
+    const x = 20 + i * (660 / (DATA.length - 1));
+    const y = 80 - (p / 100) * 65;
+    return { x, y };
+  });
+
+  document.getElementById('curve-line').setAttribute(
+    'points', points.map(p => `${p.x},${p.y}`).join(' ')
+  );
+
+  const dotsG = document.getElementById('curve-dots');
+  dotsG.innerHTML = points.map(p =>
+    `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#e8927c"/>`
+  ).join('');
+}
+
+async function toggleItem(id) {
+  state[id] = !state[id];
+  render();
+  await save();
+}
+
+async function save() {
+  try {
+    if (useClaudeStorage) {
+      const result = await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+      document.getElementById('status-text').textContent = result ? 'সেভ হয়েছে' : 'সেভ করা যায়নি';
+    } else {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      document.getElementById('status-text').textContent = 'ব্রাউজারে সেভ হয়েছে';
+    }
+  } catch (e) {
+    document.getElementById('status-text').textContent = 'সেভ করা যায়নি';
+  }
+  if (syncConfig) await pushRemote();
+}
+
+async function load() {
+  try {
+    if (useClaudeStorage) {
+      const result = await window.storage.get(STORAGE_KEY, false);
+      if (result && result.value) state = JSON.parse(result.value);
+      document.getElementById('status-text').textContent = 'রেডি';
+    } else {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) state = JSON.parse(raw);
+      document.getElementById('status-text').textContent = 'রেডি (ব্রাউজার স্টোরেজ)';
+    }
+  } catch (e) {
+    state = {};
+    document.getElementById('status-text').textContent = 'নতুন ট্র্যাকার শুরু হলো';
+  }
+  loadSyncConfig();
+  render();
+  if (syncConfig) await pullRemote(true);
+}
+
+function loadSyncConfig() {
+  try {
+    const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+    if (raw) {
+      syncConfig = JSON.parse(raw);
+      document.getElementById('api-url').value = syncConfig.apiUrl || '';
+      document.getElementById('sync-code').value = syncConfig.code || '';
+      document.getElementById('sync-status').textContent = 'সংযুক্ত';
+    }
+  } catch (e) {
+    syncConfig = null;
+  }
+}
+
+function saveSyncConfig(cfg) {
+  syncConfig = cfg;
+  localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg));
+}
+
+function normalizeApiUrl(url) {
+  return url.trim().replace(/\/+$/, '');
+}
+
+async function pullRemote(mergeIfEmpty) {
+  const statusEl = document.getElementById('sync-status');
+  try {
+    statusEl.textContent = 'সিঙ্ক হচ্ছে...';
+    const res = await fetch(syncConfig.apiUrl + '/api/progress/' + encodeURIComponent(syncConfig.code));
+    if (!res.ok) throw new Error('bad response');
+    const data = await res.json();
+    const remoteHasData = data.state && Object.keys(data.state).length > 0;
+    if (remoteHasData) {
+      state = data.state;
+      render();
+      await save();
+    } else if (mergeIfEmpty && Object.keys(state).length > 0) {
+      await pushRemote();
+    }
+    statusEl.textContent = 'সিঙ্ক হয়েছে';
+  } catch (e) {
+    statusEl.textContent = 'সিঙ্ক ব্যর্থ (অফলাইন মোডে চলছে)';
+  }
+}
+
+async function pushRemote() {
+  const statusEl = document.getElementById('sync-status');
+  try {
+    const res = await fetch(syncConfig.apiUrl + '/api/progress/' + encodeURIComponent(syncConfig.code), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state })
+    });
+    if (!res.ok) throw new Error('bad response');
+    statusEl.textContent = 'সিঙ্ক হয়েছে';
+  } catch (e) {
+    statusEl.textContent = 'সিঙ্ক ব্যর্থ';
+  }
+}
+
+function randomCode(len) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+document.getElementById('sync-head').addEventListener('click', () => {
+  document.getElementById('sync-panel').classList.toggle('open');
+});
+
+document.getElementById('gen-code-btn').addEventListener('click', () => {
+  document.getElementById('sync-code').value = randomCode(20);
+});
+
+document.getElementById('connect-btn').addEventListener('click', async () => {
+  const apiUrlRaw = document.getElementById('api-url').value;
+  const code = document.getElementById('sync-code').value.trim();
+  const statusEl = document.getElementById('sync-status');
+
+  if (!apiUrlRaw.trim() || !code) {
+    statusEl.textContent = 'API URL ও code দুটোই দিন';
+    return;
+  }
+  if (!/^https?:\/\//.test(apiUrlRaw.trim())) {
+    statusEl.textContent = 'সঠিক URL দিন (http:// দিয়ে শুরু)';
+    return;
+  }
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(code)) {
+    statusEl.textContent = 'code শুধু letters/numbers/-/_ হতে পারে (৬-৬৪ অক্ষর)';
+    return;
+  }
+
+  saveSyncConfig({ apiUrl: normalizeApiUrl(apiUrlRaw), code });
+  await pullRemote(true);
+});
+
+document.getElementById('reset-btn').addEventListener('click', async () => {
+  if (!confirm('সব প্রগ্রেস রিসেট করবেন?')) return;
+  state = {};
+  render();
+  await save();
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const collapse = btn.dataset.mode === 'collapse';
+    document.querySelectorAll('.section').forEach(sec => {
+      sec.classList.toggle('collapsed', collapse);
+    });
+  });
+});
+
+load();
+</script>
+</body>
+</html>
